@@ -209,7 +209,7 @@ export default {
           } catch { }
           await env.DB.prepare("DELETE FROM browser_sessions WHERE id = 'default'").run();
         }
-        browser = await puppeteer.launch(env.BROWSER, { keep_alive: 600000 });
+        browser = await puppeteer.launch(env.BROWSER, { keep_alive: 120000 });
         const page = await browser.newPage();
         await page.goto(body.url, { waitUntil: "domcontentloaded", timeout: 20000 });
         const sessionId = browser.sessionId();
@@ -219,7 +219,7 @@ export default {
         ).bind(sessionId, Date.now(), Date.now()).run();
         await browser.disconnect();
         browser = null;
-        return json({ ok: true, session_id: sessionId, ...observation, free_tier_note: "Cloudflare Browser Run Free includes 10 browser-minutes per day; sessions expire after inactivity." }, 201);
+        return json({ ok: true, session_id: sessionId, ...observation, free_tier_note: "Cloudflare Browser Run Free includes 10 browser-minutes per day; sessions expire after two minutes of inactivity." }, 201);
       } catch (error) {
         try { await browser?.close(); } catch { }
         return json({ error: String((error as Error)?.message || "browser_launch_failed").slice(0, 250) }, 502);
