@@ -63,6 +63,7 @@ jobs:
           name = "android-ai-operator-relay"
           main = "worker/src/index.ts"
           compatibility_date = "2026-12-04"
+          compatibility_flags = ["nodejs_compat"]
           account_id = "$ACCOUNT_ID"
           [[d1_databases]]
           binding = "DB"
