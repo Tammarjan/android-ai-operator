@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: Android AI Operator Relay
+  version: 1.0.0
+  description: Authenticated command queue for a paired Android AI Operator device.
+servers:
+  - url: https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Check relay status
+      responses:
+        "200":
+          description: Relay is online
+  /v1/commands:
+    post:
+      summary: Queue an allowlisted Android action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, payload]
+              properties:
+                action:
+                  type: string
+                  enum: [tap, swipe, type_text, press_back, open_url, scroll]
+                payload:
+                  type: object
+      responses:
+        "201":
+          description: Command queued
+        "400":
+          description: Invalid or unsupported command
+        "401":
+          description: Unauthorized
+  /v1/commands/{command_id}:
+    get:
+      summary: Read command execution status
+      parameters:
+        - name: command_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Command status and result
+        "404":
+          description: Command not found
+  /v1/device/next:
+    get:
+      summary: Poll for the next pending device command
+      responses:
+        "200":
+          description: Next command or null
+  /v1/device/result:
+    post:
+      summary: Report command execution result from the Android device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command_id, success]
+              properties:
+                command_id:
+                  type: string
+                success:
+                  type: boolean
+                message:
+                  type: string
+      responses:
+        "200":
+          description: Result stored
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Shared operator key
