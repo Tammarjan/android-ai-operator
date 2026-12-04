@@ -1,42 +1,54 @@
 # Android AI Operator
 
-A free, Android-native automation companion. The first milestone provides an on-device Accessibility Service and a basic root diagnostic. It does not connect to a cloud AI or transmit screen content.
+A free, Android-native automation companion. The current Android APK is the on-device foundation; the Cloudflare relay is a separate, opt-in command transport. It is not yet a complete ChatGPT-connected operator.
 
-## Phase 1 features
+## Android Phase 1
 
 - Accessibility service registration and connection status
-- Local UI event preview (package name, event type, short visible event text)
+- Local UI event preview
 - User-triggered Back, Home, and Recents actions
-- Root access diagnostic through the Magisk `su` prompt
+- Root diagnostic through Magisk `su`
 - GitHub Actions debug APK build
 
-## Build
+## Cloudflare relay deployment
 
-The workflow in `.github/workflows/android.yml` builds a debug APK with JDK 17, Android SDK 35, Android Gradle Plugin 8.7.3, and Gradle 8.9.
+The workflow `.github/workflows/deploy-cloudflare-relay.yml` provisions a Cloudflare D1 command queue and deploys the Worker.
 
-Open the repository's **Actions** tab, select **Android APK**, and download the `android-ai-operator-debug` artifact from a successful run.
+Required GitHub repository Actions secrets:
 
-## Install and enable
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN` — token needs Account D1:Edit and Workers Scripts:Edit permissions for the selected account
+- `OPERATOR_SHARED_KEY` — a separate random secret of at least 32 characters; do not reuse the Cloudflare API token
 
-1. Install `app-debug.apk` on the Android device.
-2. Open **Android AI Operator**.
-3. Tap **Enable Accessibility Service**.
-4. In Android Settings > Accessibility > Downloaded apps, enable **Android AI Operator**.
-5. Return to the app and tap **Refresh service status**.
-6. Tap **Test root access** and approve the Magisk prompt if shown.
+Generate a shared key locally in Termux with:
+
+```sh
+openssl rand -hex 32
+```
+
+Add the generated value as the repository secret `OPERATOR_SHARED_KEY`. Do not paste it into chat, source code, issues, or logs.
+
+Then open GitHub → Actions → **Deploy Cloudflare Operator Relay** → **Run workflow**, and select branch `phase-1-android-accessibility`. On success, the Worker URL will be shown in the deployment log and will end in `.workers.dev`.
+
+The relay API is described in `openapi.yaml`. It supports authenticated command enqueueing, device polling, and result reporting. The Android app does not yet poll this relay, so deployment alone does not remotely control the phone.
+
+## Build Android APK
+
+Open GitHub → Actions → **Android APK**, then download the `android-ai-operator-debug` artifact from a successful run.
 
 ## Privacy and safety
 
-- Phase 1 does not make network requests and does not upload screen content.
-- Accessibility access is explicit and must be enabled by the device owner in Android Settings.
-- Root is only tested with `su -c id`; this milestone does not expose a remote shell.
-- Do not use this app to collect passwords, OTPs, private messages, or bypass app security controls.
+- The Phase 1 Android APK does not make network requests or upload screen content.
+- Accessibility access must be explicitly enabled by the device owner.
+- Root is currently tested only with `su -c id`; the app does not expose a remote root shell.
+- The relay accepts only a small action allowlist. Never send passwords, OTPs, payment credentials, private messages, or unrestricted shell commands.
+- Treat the shared key like a password. Rotate it immediately if exposed.
 
-## Roadmap
+## What remains
 
-1. On-device accessibility foundation (current)
-2. Explicitly paired local command queue with authentication and a strict action allowlist
-3. Optional Cloudflare relay with encrypted pairing and revocation
-4. Browser workflows with user confirmation for sensitive actions
+1. Add secure pairing and a background command poller to the Android app.
+2. Add execution and result reporting for the allowlisted actions.
+3. Configure a ChatGPT Action (where custom GPT Actions are available) using `openapi.yaml` and the Worker URL. A normal ChatGPT conversation does not automatically gain access to this API.
+4. Add user confirmation for sensitive actions.
 
-Cloud AI inference is not included. No paid AI API is required for the current milestone.
+No paid AI API is required for the relay itself. ChatGPT model/API access is separate; a ChatGPT subscription does not include free API credits.
