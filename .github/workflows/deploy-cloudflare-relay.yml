@@ -1,3 +1,4 @@
+# Re-trigger deployment after repository secret update
 name: Deploy Cloudflare Operator Relay
 
 on:
