@@ -50,6 +50,39 @@ https://developers.cloudflare.com/browser-run/pricing/
 
 The phone must have internet access and Accessibility enabled. MIUI battery restrictions may stop background work; allow background/autostart and remove battery restrictions for the app if required.
 
+## ChatGPT hybrid manual bridge (works without ChatGPT API)
+
+The Android app now includes **ChatGPT manual command bridge**. This is the practical path for a personal ChatGPT account that cannot directly call this Worker as a custom tool.
+
+1. Open the app you want to operate and take a screenshot.
+2. Send that screenshot to ChatGPT with: "Inspect this screen and return exactly one safe Android AI Operator JSON command. Use normalized coordinates 0..10000 based on the screenshot. Do not guess if a target is unclear. Never handle passwords, OTPs, payments, or security settings."
+3. Copy the JSON command ChatGPT returns.
+4. Open Android AI Operator, paste it into **ChatGPT manual command bridge**, and tap **Execute ChatGPT command**.
+5. Return to the target app, take a fresh screenshot, and send it to ChatGPT for the next action.
+
+The app executes one action at a time. Coordinates are normalized from 0 to 10000 so they scale to the phone display. Accessibility must show **CONNECTED**.
+
+Supported command format (paste exactly one JSON object):
+```json
+{"action":"tap","payload":{"x":5200,"y":6400}}
+```
+```json
+{"action":"swipe","payload":{"x1":5000,"y1":8000,"x2":5000,"y2":2500,"duration_ms":400}}
+```
+```json
+{"action":"press_back","payload":{}}
+```
+```json
+{"action":"open_url","payload":{"url":"https://example.com"}}
+```
+```json
+{"action":"type_text","payload":{"text":"ordinary non-sensitive text"}}
+```
+
+Typing is refused when the focused Android field is marked as password or has common password/PIN/OTP/security-code labels. Do not use remote or manual text entry for credentials, payment details, OTPs, private messages, or security prompts. Review every command before executing it. This manual bridge does not send screenshots or accessibility text to Cloudflare; the user chooses what to share with ChatGPT.
+
+**Important:** This is a human-in-the-loop bridge, not continuous autonomous control. The user manually transfers screenshots and commands between ChatGPT and the phone. Direct automatic ChatGPT-to-phone tool calls are not available in a personal Go chat without a supported integration surface.
+
 ## 4. Cloud browser REST endpoints
 
 All endpoints except `/health` require:
