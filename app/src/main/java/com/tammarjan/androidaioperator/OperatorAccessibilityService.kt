@@ -54,8 +54,19 @@ class OperatorAccessibilityService : AccessibilityService() {
     }
 
     fun setFocusedText(value: String): Boolean {
+        if (value.isEmpty() || value.length > 500) return false
         val root = rootInActiveWindow ?: return false
-        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: root
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+
+        // Refuse password/PIN/OTP-like fields even when a remote command is authenticated.
+        if (!focused.isEditable || focused.isPassword) return false
+        val fieldLabel = listOfNotNull(
+            focused.hintText?.toString(),
+            focused.contentDescription?.toString()
+        ).joinToString(" ").lowercase()
+        val sensitiveMarkers = listOf("password", "passcode", "one-time", "otp", "verification code", "security code", "pin")
+        if (sensitiveMarkers.any { fieldLabel.contains(it) }) return false
+
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         }
