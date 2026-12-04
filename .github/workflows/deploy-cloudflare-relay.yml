@@ -2,6 +2,12 @@ name: Deploy Cloudflare Operator Relay
 
 on:
   workflow_dispatch:
+  push:
+    branches: [phase-1-android-accessibility]
+    paths:
+      - "worker/**"
+      - "package.json"
+      - ".github/workflows/deploy-cloudflare-relay.yml"
 
 permissions:
   contents: read
