@@ -1,23 +1,32 @@
 package com.tammarjan.androidaioperator
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var eventStatus: TextView
+    private lateinit var endpointInput: EditText
+    private lateinit var keyInput: EditText
+    private val prefs by lazy { getSharedPreferences("operator_config", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        requestNotificationPermission()
     }
 
     override fun onResume() {
@@ -26,54 +35,76 @@ class MainActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
+            setPadding(24, 24, 24, 24)
             gravity = Gravity.TOP
         }
-
-        val title = TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "Android AI Operator"
             textSize = 26f
-        }
-        root.addView(title)
-
-        val subtitle = TextView(this).apply {
-            text = "Phase 1 • On-device accessibility foundation"
+        })
+        content.addView(TextView(this).apply {
+            text = "Phase 2 • On-device control + optional Cloudflare relay"
             textSize = 14f
-            setPadding(0, 8, 0, 22)
-        }
-        root.addView(subtitle)
+            setPadding(0, 8, 0, 18)
+        })
 
-        status = TextView(this).apply { textSize = 16f }
-        root.addView(status)
-
-        root.addView(makeButton("Enable Accessibility Service") {
+        status = TextView(this).apply { textSize = 15f }
+        content.addView(status)
+        content.addView(makeButton("Enable Accessibility Service") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
-        root.addView(makeButton("Refresh service status") { refreshStatus() })
-        root.addView(makeButton("Test root access") { testRoot() })
-        root.addView(makeButton("Back") { runGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) })
-        root.addView(makeButton("Home") { runGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) })
-        root.addView(makeButton("Recent apps") { runGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS) })
+        content.addView(makeButton("Refresh service status") { refreshStatus() })
+        content.addView(makeButton("Test root access") { testRoot() })
+        content.addView(makeButton("Back") { runGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) })
+        content.addView(makeButton("Home") { runGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) })
+        content.addView(makeButton("Recent apps") { runGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS) })
 
-        val eventsTitle = TextView(this).apply {
-            text = "Latest local screen event"
-            textSize = 17f
-            setPadding(0, 22, 0, 8)
+        content.addView(TextView(this).apply {
+            text = "Cloudflare connection"
+            textSize = 20f
+            setPadding(0, 24, 0, 8)
+        })
+        endpointInput = EditText(this).apply {
+            hint = "https://your-worker.your-subdomain.workers.dev"
+            singleLine = true
+            setText(prefs.getString("endpoint", ""))
         }
-        root.addView(eventsTitle)
-        eventStatus = TextView(this).apply { textSize = 13f }
-        root.addView(eventStatus)
-
-        val note = TextView(this).apply {
-            text = "Privacy: this build keeps accessibility events on this phone. No screen text, passwords, OTPs, or app data are sent to a server."
+        content.addView(endpointInput)
+        keyInput = EditText(this).apply {
+            hint = "Operator shared key (keep private)"
+            singleLine = true
+            setText(prefs.getString("key", ""))
+        }
+        content.addView(keyInput)
+        content.addView(makeButton("Save relay settings") { saveRelaySettings() })
+        content.addView(makeButton("Start remote control") { startRelay() })
+        content.addView(makeButton("Stop remote control") {
+            stopService(Intent(this, RelayPollingService::class.java))
+            Toast.makeText(this, "Remote control stopped", Toast.LENGTH_SHORT).show()
+        })
+        content.addView(TextView(this).apply {
+            text = "Remote control only runs after you press Start. Keep the shared key private. Allowlisted actions: tap, swipe/scroll, text input, open HTTPS URL, and Back. Do not use remote text input for passwords or OTPs."
             textSize = 12f
-            setPadding(0, 22, 0, 0)
-        }
-        root.addView(note)
+            setPadding(0, 12, 0, 0)
+        })
 
-        setContentView(root)
+        content.addView(TextView(this).apply {
+            text = "Latest local screen event"
+            textSize = 18f
+            setPadding(0, 24, 0, 8)
+        })
+        eventStatus = TextView(this).apply { textSize = 13f }
+        content.addView(eventStatus)
+        content.addView(TextView(this).apply {
+            text = "Privacy: accessibility event text stays on this phone. It is not sent to Cloudflare."
+            textSize = 12f
+            setPadding(0, 20, 0, 0)
+        })
+
+        val scroll = ScrollView(this).apply { addView(content) }
+        setContentView(scroll)
         refreshStatus()
     }
 
@@ -91,17 +122,12 @@ class MainActivity : Activity() {
 
     private fun refreshStatus() {
         val connected = OperatorAccessibilityService.instance != null
-        status.text = if (connected) {
-            "Accessibility: CONNECTED"
-        } else {
-            "Accessibility: NOT ENABLED"
-        }
+        status.text = if (connected) "Accessibility: CONNECTED" else "Accessibility: NOT ENABLED"
         eventStatus.text = OperatorAccessibilityService.latestEvent
     }
 
     private fun runGlobalAction(action: Int) {
-        val service = OperatorAccessibilityService.instance
-        val ok = service?.navigate(action) == true
+        val ok = OperatorAccessibilityService.instance?.navigate(action) == true
         Toast.makeText(this, if (ok) "Action sent" else "Enable Accessibility first", Toast.LENGTH_SHORT).show()
         refreshStatus()
     }
@@ -116,9 +142,41 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 "Root test failed: ${e.message}"
             }
-            runOnUiThread {
-                Toast.makeText(this, output.take(180), Toast.LENGTH_LONG).show()
-            }
+            runOnUiThread { Toast.makeText(this, output.take(180), Toast.LENGTH_LONG).show() }
         }.start()
+    }
+
+    private fun saveRelaySettings(): Boolean {
+        val endpoint = endpointInput.text.toString().trim().trimEnd('/')
+        val key = keyInput.text.toString().trim()
+        if (!endpoint.startsWith("https://") || endpoint.contains(" ") || endpoint.length > 200) {
+            Toast.makeText(this, "Enter a valid HTTPS Worker URL", Toast.LENGTH_LONG).show()
+            return false
+        }
+        if (key.length < 32) {
+            Toast.makeText(this, "Shared key must be at least 32 characters", Toast.LENGTH_LONG).show()
+            return false
+        }
+        prefs.edit().putString("endpoint", endpoint).putString("key", key).apply()
+        Toast.makeText(this, "Relay settings saved on this phone", Toast.LENGTH_SHORT).show()
+        return true
+    }
+
+    private fun startRelay() {
+        if (prefs.getString("endpoint", "").isNullOrBlank() || prefs.getString("key", "").isNullOrBlank()) {
+            if (!saveRelaySettings()) return
+        } else if (endpointInput.text.toString().isNotBlank() && keyInput.text.toString().length >= 32) {
+            saveRelaySettings()
+        }
+        val intent = Intent(this, RelayPollingService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        Toast.makeText(this, "Remote control starting. Enable Accessibility first.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 90)
+        }
     }
 }
