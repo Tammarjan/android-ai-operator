@@ -1,46 +1,108 @@
 openapi: 3.1.0
 info:
-  title: Android AI Operator Relay
+  title: Android AI Operator
   version: 1.0.0
-  description: Authenticated command queue for a paired Android AI Operator device.
+  description: Queue explicitly requested, allowlisted actions for the user's paired Android device.
 servers:
-  - url: https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev
+  - url: https://YOUR-WORKER-NAME.YOUR-CLOUDFLARE-SUBDOMAIN.workers.dev
 security:
   - bearerAuth: []
 paths:
   /health:
     get:
       security: []
-      summary: Check relay status
+      operationId: relayHealth
+      summary: Check whether the Android command relay is online
       responses:
         "200":
-          description: Relay is online
+          description: Relay health
   /v1/commands:
     post:
-      summary: Queue an allowlisted Android action
+      operationId: queueAndroidAction
+      summary: Ask the paired Android phone to perform one allowed action
+      description: Only use for actions explicitly requested by the user. Never send passwords, OTPs, payment details, or private messages as text input.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [action, payload]
-              properties:
-                action:
-                  type: string
-                  enum: [tap, swipe, type_text, press_back, open_url, scroll]
-                payload:
-                  type: object
+              oneOf:
+                - type: object
+                  required: [action, payload]
+                  properties:
+                    action:
+                      const: press_back
+                    payload:
+                      type: object
+                      additionalProperties: false
+                - type: object
+                  required: [action, payload]
+                  properties:
+                    action:
+                      const: tap
+                    payload:
+                      type: object
+                      required: [x, y]
+                      properties:
+                        x:
+                          type: number
+                          minimum: 0
+                          maximum: 10000
+                        y:
+                          type: number
+                          minimum: 0
+                          maximum: 10000
+                - type: object
+                  required: [action, payload]
+                  properties:
+                    action:
+                      enum: [swipe, scroll]
+                    payload:
+                      type: object
+                      required: [x1, y1, x2, y2]
+                      properties:
+                        x1: { type: number, minimum: 0, maximum: 10000 }
+                        y1: { type: number, minimum: 0, maximum: 10000 }
+                        x2: { type: number, minimum: 0, maximum: 10000 }
+                        y2: { type: number, minimum: 0, maximum: 10000 }
+                        duration_ms: { type: integer, minimum: 100, maximum: 1500, default: 350 }
+                - type: object
+                  required: [action, payload]
+                  properties:
+                    action:
+                      const: type_text
+                    payload:
+                      type: object
+                      required: [text]
+                      properties:
+                        text:
+                          type: string
+                          minLength: 1
+                          maxLength: 500
+                - type: object
+                  required: [action, payload]
+                  properties:
+                    action:
+                      const: open_url
+                    payload:
+                      type: object
+                      required: [url]
+                      properties:
+                        url:
+                          type: string
+                          format: uri
+                          pattern: "^https://"
       responses:
         "201":
-          description: Command queued
+          description: Command accepted into queue
         "400":
-          description: Invalid or unsupported command
+          description: Invalid or unsupported action
         "401":
           description: Unauthorized
   /v1/commands/{command_id}:
     get:
-      summary: Read command execution status
+      operationId: getAndroidActionStatus
+      summary: Check execution status of a previously queued action
       parameters:
         - name: command_id
           in: path
@@ -52,35 +114,9 @@ paths:
           description: Command status and result
         "404":
           description: Command not found
-  /v1/device/next:
-    get:
-      summary: Poll for the next pending device command
-      responses:
-        "200":
-          description: Next command or null
-  /v1/device/result:
-    post:
-      summary: Report command execution result from the Android device
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [command_id, success]
-              properties:
-                command_id:
-                  type: string
-                success:
-                  type: boolean
-                message:
-                  type: string
-      responses:
-        "200":
-          description: Result stored
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: Shared operator key
+      bearerFormat: OPERATOR_SHARED_KEY
