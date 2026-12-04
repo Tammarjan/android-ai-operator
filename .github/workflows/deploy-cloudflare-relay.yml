@@ -27,8 +27,8 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Wrangler
-        run: npm install --global wrangler@4
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
 
       - name: Find or create D1 database
         id: d1
@@ -61,6 +61,9 @@ jobs:
           binding = "DB"
           database_name = "android-ai-operator-queue"
           database_id = "$DB_ID"
+
+          [browser]
+          binding = "BROWSER"
           EOF
 
       - name: Apply database schema
