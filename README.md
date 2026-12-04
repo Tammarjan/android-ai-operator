@@ -36,7 +36,7 @@ The workflow installs `@cloudflare/puppeteer`, creates or reuses the D1 database
 
 On success, the workflow log shows the Worker HTTPS URL ending in `.workers.dev`.
 
-Cloudflare Browser Run has a free allowance of **10 browser-minutes per day** and up to 3 concurrent browsers on the Free plan. A browser session is kept alive for up to 10 minutes of inactivity in this app; close it when finished to avoid consuming included browser time. Free usage is limited, not an unlimited always-on cloud browser. See Cloudflare Browser Run pricing:
+Cloudflare Browser Run has a free allowance of **10 browser-minutes per day** and up to 3 concurrent browsers on the Free plan. A browser session is kept alive for up to 2 minutes of inactivity in this app; close it when finished to avoid consuming included browser time. Free usage is limited, not an unlimited always-on cloud browser. See Cloudflare Browser Run pricing:
 https://developers.cloudflare.com/browser-run/pricing/
 
 ## 3. Connect the Android phone
