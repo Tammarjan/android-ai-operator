@@ -74,7 +74,7 @@ class MainActivity : Activity() {
         content.addView(endpointInput)
         keyInput = EditText(this).apply {
             hint = "Operator shared key (keep private)"
-            singleLine = true
+            setSingleLine(true)
             setText(prefs.getString("key", ""))
         }
         content.addView(keyInput)
