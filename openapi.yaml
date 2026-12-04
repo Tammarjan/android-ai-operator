@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Android AI Operator
-  version: 1.0.0
-  description: Queue explicitly requested, allowlisted actions for the user's paired Android device.
+  version: 2.0.0
+  description: Authenticated control for the paired Android device and a short-lived Cloudflare headless browser.
 servers:
   - url: https://YOUR-WORKER-NAME.YOUR-CLOUDFLARE-SUBDOMAIN.workers.dev
 security:
@@ -12,15 +12,15 @@ paths:
     get:
       security: []
       operationId: relayHealth
-      summary: Check whether the Android command relay is online
+      summary: Check whether the relay and Browser Run integration are online
       responses:
         "200":
           description: Relay health
   /v1/commands:
     post:
       operationId: queueAndroidAction
-      summary: Ask the paired Android phone to perform one allowed action
-      description: Only use for actions explicitly requested by the user. Never send passwords, OTPs, payment details, or private messages as text input.
+      summary: Queue one allowlisted action for the user's Android phone
+      description: Use only for actions explicitly requested by the user. Never submit passwords, OTPs, payment information, or private messages.
       requestBody:
         required: true
         content:
@@ -44,14 +44,8 @@ paths:
                       type: object
                       required: [x, y]
                       properties:
-                        x:
-                          type: number
-                          minimum: 0
-                          maximum: 10000
-                        y:
-                          type: number
-                          minimum: 0
-                          maximum: 10000
+                        x: { type: number, minimum: 0, maximum: 10000 }
+                        y: { type: number, minimum: 0, maximum: 10000 }
                 - type: object
                   required: [action, payload]
                   properties:
@@ -75,10 +69,7 @@ paths:
                       type: object
                       required: [text]
                       properties:
-                        text:
-                          type: string
-                          minLength: 1
-                          maxLength: 500
+                        text: { type: string, minLength: 1, maxLength: 500 }
                 - type: object
                   required: [action, payload]
                   properties:
@@ -88,10 +79,7 @@ paths:
                       type: object
                       required: [url]
                       properties:
-                        url:
-                          type: string
-                          format: uri
-                          pattern: "^https://"
+                        url: { type: string, format: uri, pattern: "^https://" }
       responses:
         "201":
           description: Command accepted into queue
@@ -102,7 +90,7 @@ paths:
   /v1/commands/{command_id}:
     get:
       operationId: getAndroidActionStatus
-      summary: Check execution status of a previously queued action
+      summary: Get the status of a queued Android action
       parameters:
         - name: command_id
           in: path
@@ -114,6 +102,108 @@ paths:
           description: Command status and result
         "404":
           description: Command not found
+  /v1/browser/open:
+    post:
+      operationId: openCloudBrowser
+      summary: Start a short-lived remote Chromium browser session
+      description: Only browse public HTTPS websites. Cloudflare Browser Run free-tier browser time is limited. Do not enter passwords, OTPs, payment details, or secrets.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  pattern: "^https://"
+      responses:
+        "201":
+          description: Browser session started with initial page observation
+        "400":
+          description: Invalid or unsafe URL
+        "401":
+          description: Unauthorized
+        "502":
+          description: Browser launch failed
+  /v1/browser/action:
+    post:
+      operationId: controlCloudBrowser
+      summary: Read or interact with the active remote browser tab
+      description: Allowed actions are read, navigate, click by CSS selector, type into non-sensitive fields, press an allowed navigation key, and scroll. Password/PIN/OTP/card/security fields are blocked from typing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id, action]
+              properties:
+                session_id:
+                  type: string
+                action:
+                  type: string
+                  enum: [read, navigate, click, type, press, scroll]
+                url:
+                  type: string
+                  format: uri
+                  pattern: "^https://"
+                selector:
+                  type: string
+                  maxLength: 250
+                text:
+                  type: string
+                  maxLength: 500
+                key:
+                  type: string
+                  enum: [Enter, Escape, Tab, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown]
+                dx:
+                  type: integer
+                  minimum: -1500
+                  maximum: 1500
+                dy:
+                  type: integer
+                  minimum: -2000
+                  maximum: 2000
+      responses:
+        "200":
+          description: Action result and current visible page text
+        "400":
+          description: Invalid action
+        "403":
+          description: Sensitive form field blocked
+        "404":
+          description: Session or element not found
+        "502":
+          description: Browser session unavailable
+  /v1/browser/status:
+    get:
+      operationId: getCloudBrowserStatus
+      summary: Check whether a remote browser session is active
+      responses:
+        "200":
+          description: Active browser session status
+  /v1/browser/close:
+    post:
+      operationId: closeCloudBrowser
+      summary: Close the active remote browser session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id:
+                  type: string
+      responses:
+        "200":
+          description: Browser closed
+        "404":
+          description: Session not found
 components:
   securitySchemes:
     bearerAuth:
