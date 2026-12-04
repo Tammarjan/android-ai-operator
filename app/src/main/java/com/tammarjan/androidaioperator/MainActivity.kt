@@ -21,6 +21,8 @@ class MainActivity : Activity() {
     private lateinit var eventStatus: TextView
     private lateinit var endpointInput: EditText
     private lateinit var keyInput: EditText
+    private lateinit var chatCommandInput: EditText
+    private lateinit var commandResult: TextView
     private val prefs by lazy { getSharedPreferences("operator_config", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +86,31 @@ class MainActivity : Activity() {
             stopService(Intent(this, RelayPollingService::class.java))
             Toast.makeText(this, "Remote control stopped", Toast.LENGTH_SHORT).show()
         })
+
+        content.addView(TextView(this).apply {
+            text = "ChatGPT manual command bridge"
+            textSize = 20f
+            setPadding(0, 24, 0, 8)
+        })
+        content.addView(TextView(this).apply {
+            text = "In ChatGPT, share your current screen and ask for one safe action as JSON. Paste that JSON here and tap Execute. After the action, send a fresh screenshot to ChatGPT."
+            textSize = 13f
+        })
+        chatCommandInput = EditText(this).apply {
+            hint = """{"action":"tap","payload":{"x":5000,"y":5000}}"""
+            setSingleLine(false)
+            minLines = 3
+            maxLines = 6
+            setText("""{"action":"press_back","payload":{}}""")
+        }
+        content.addView(chatCommandInput)
+        content.addView(makeButton("Execute ChatGPT command") { executeChatGptCommand() })
+        commandResult = TextView(this).apply {
+            text = "No manual command executed yet."
+            textSize = 13f
+            setPadding(0, 8, 0, 8)
+        }
+        content.addView(commandResult)
         content.addView(TextView(this).apply {
             text = "Remote control only runs after you press Start. Keep the shared key private. Allowlisted actions: tap, swipe/scroll, text input, open HTTPS URL, and Back. Do not use remote text input for passwords or OTPs."
             textSize = 12f
@@ -176,6 +203,64 @@ class MainActivity : Activity() {
         val intent = Intent(this, RelayPollingService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
         Toast.makeText(this, "Remote control starting. Accessibility is connected.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun executeChatGptCommand() {
+        val service = OperatorAccessibilityService.instance
+        if (service == null) {
+            commandResult.text = "Not executed: Accessibility service is not connected."
+            Toast.makeText(this, "Enable Accessibility first", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val command = org.json.JSONObject(chatCommandInput.text.toString())
+            val action = command.optString("action")
+            val payload = command.optJSONObject("payload") ?: org.json.JSONObject()
+            val success: Boolean
+            val detail: String
+            when (action) {
+                "press_back" -> {
+                    success = service.navigate(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    detail = "Back action"
+                }
+                "tap" -> {
+                    val x = payload.getDouble("x").toFloat()
+                    val y = payload.getDouble("y").toFloat()
+                    require(x in 0f..10000f && y in 0f..10000f) { "Tap coordinates must be 0..10000." }
+                    success = service.tap(x, y)
+                    detail = "Tap at normalized x=$x, y=$y"
+                }
+                "swipe", "scroll" -> {
+                    val x1 = payload.getDouble("x1").toFloat()
+                    val y1 = payload.getDouble("y1").toFloat()
+                    val x2 = payload.getDouble("x2").toFloat()
+                    val y2 = payload.getDouble("y2").toFloat()
+                    require(listOf(x1, y1, x2, y2).all { it in 0f..10000f }) { "Swipe coordinates must be 0..10000." }
+                    val duration = payload.optLong("duration_ms", 350).coerceIn(100, 1500)
+                    success = service.swipe(x1, y1, x2, y2, duration)
+                    detail = "Swipe gesture"
+                }
+                "type_text" -> {
+                    val value = payload.optString("text")
+                    success = service.setFocusedText(value)
+                    detail = if (success) "Text entered into focused non-sensitive field" else "Text entry refused; field may be sensitive or not focused"
+                }
+                "open_url" -> {
+                    val raw = payload.optString("url")
+                    val uri = android.net.Uri.parse(raw)
+                    require(uri.scheme == "https" && raw.length <= 2048) { "Only HTTPS URLs are allowed." }
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    success = true
+                    detail = "Opened HTTPS URL"
+                }
+                else -> throw IllegalArgumentException("Unsupported action: $action")
+            }
+            commandResult.text = if (success) "Executed: $detail" else "Action was not dispatched: $detail"
+            Toast.makeText(this, if (success) "Command executed" else "Command not dispatched", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            commandResult.text = "Not executed: ${e.message ?: "Invalid command JSON"}"
+            Toast.makeText(this, "Invalid command. Check JSON and action.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun requestNotificationPermission() {
