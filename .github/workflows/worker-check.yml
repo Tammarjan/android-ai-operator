@@ -1,0 +1,46 @@
+name: Cloudflare Worker Bundle Check
+
+on:
+  push:
+    branches: [phase-1-android-accessibility]
+    paths:
+      - "worker/**"
+      - "package.json"
+      - ".github/workflows/worker-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Create validation-only Wrangler configuration
+        run: |
+          cat > wrangler.check.toml <<'EOF'
+          name = "android-ai-operator-relay-check"
+          main = "worker/src/index.ts"
+          compatibility_date = "2026-12-04"
+          account_id = "00000000000000000000000000000000"
+
+          [browser]
+          binding = "BROWSER"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "android-ai-operator-queue"
+          database_id = "00000000-0000-0000-0000-000000000000"
+          EOF
+
+      - name: Bundle Worker without deploying
+        run: npx wrangler deploy --dry-run --config wrangler.check.toml --outdir=worker-dist

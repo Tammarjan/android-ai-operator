@@ -1,0 +1,11 @@
+{
+  "name": "android-ai-operator-worker",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@cloudflare/puppeteer": "2.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
