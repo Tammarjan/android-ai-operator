@@ -163,14 +163,19 @@ class MainActivity : Activity() {
     }
 
     private fun startRelay() {
+        if (OperatorAccessibilityService.instance == null) {
+            refreshStatus()
+            Toast.makeText(this, "Accessibility is not connected. Enable the service, then tap Refresh.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (prefs.getString("endpoint", "").isNullOrBlank() || prefs.getString("key", "").isNullOrBlank()) {
             if (!saveRelaySettings()) return
         } else if (endpointInput.text.toString().isNotBlank() && keyInput.text.toString().length >= 32) {
-            saveRelaySettings()
+            if (!saveRelaySettings()) return
         }
         val intent = Intent(this, RelayPollingService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-        Toast.makeText(this, "Remote control starting. Enable Accessibility first.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Remote control starting. Accessibility is connected.", Toast.LENGTH_LONG).show()
     }
 
     private fun requestNotificationPermission() {
