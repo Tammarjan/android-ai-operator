@@ -34,8 +34,15 @@ class OperatorAccessibilityService : AccessibilityService() {
 
     fun navigate(action: Int): Boolean = performGlobalAction(action)
 
+    // ChatGPT supplies normalized coordinates in the 0..10000 range.
+    private fun screenX(value: Float): Float =
+        (value.coerceIn(0f, 10000f) / 10000f * resources.displayMetrics.widthPixels).coerceAtMost((resources.displayMetrics.widthPixels - 1).toFloat())
+
+    private fun screenY(value: Float): Float =
+        (value.coerceIn(0f, 10000f) / 10000f * resources.displayMetrics.heightPixels).coerceAtMost((resources.displayMetrics.heightPixels - 1).toFloat())
+
     fun tap(x: Float, y: Float): Boolean {
-        val path = Path().apply { moveTo(x, y) }
+        val path = Path().apply { moveTo(screenX(x), screenY(y)) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 70))
             .build()
@@ -44,11 +51,11 @@ class OperatorAccessibilityService : AccessibilityService() {
 
     fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 350): Boolean {
         val path = Path().apply {
-            moveTo(x1, y1)
-            lineTo(x2, y2)
+            moveTo(screenX(x1), screenY(y1))
+            lineTo(screenX(x2), screenY(y2))
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(100, 1500)))
             .build()
         return dispatchGesture(gesture, null, null)
     }
