@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         })
         endpointInput = EditText(this).apply {
             hint = "https://your-worker.your-subdomain.workers.dev"
-            singleLine = true
+            setSingleLine(true)
             setText(prefs.getString("endpoint", ""))
         }
         content.addView(endpointInput)
